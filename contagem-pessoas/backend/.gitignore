@@ -1,4 +1,4 @@
-data/
+/data/
 models/*.pt
 __pycache__/
 .pytest_cache/

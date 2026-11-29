@@ -1,0 +1,24 @@
+# Rodar no SEU computador e acessar pelo celular via HTTPS (túnel Cloudflare gratuito).
+#   docker compose -f docker-compose.local.yml up -d --build
+#   docker compose -f docker-compose.local.yml logs tunnel   -> procure o link https://....trycloudflare.com
+# Ou simplesmente rode ./iniciar.sh (Mac/Linux) ou iniciar.bat (Windows).
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      - DEVICE=${DEVICE:-auto}
+      - ACCESS_CODE=${ACCESS_CODE:-}
+      - HEAD_MODEL=/custom-models/head.pt
+    volumes:
+      - data:/data
+      - ./backend/models:/custom-models:ro
+    ports:
+      - "8000:8000"   # também acessível em http://localhost:8000 neste computador
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on: [api]
+    command: tunnel --no-autoupdate --url http://api:8000
+volumes:
+  data:

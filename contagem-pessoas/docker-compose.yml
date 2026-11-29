@@ -1,0 +1,36 @@
+# Publicação HTTPS: Caddy obtém e renova certificados Let's Encrypt automaticamente.
+# 1. Aponte o DNS do domínio (registro A/AAAA) para o servidor.
+# 2. Crie .env com DOMAIN=contagem.seudominio.com.br e ACCESS_CODE=um-codigo-seu
+# 3. docker compose up -d --build
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      - DEVICE=${DEVICE:-auto}
+      - ACCESS_CODE=${ACCESS_CODE:-}
+      - PERSON_MODEL=${PERSON_MODEL:-yolo11x.pt}
+      - HEAD_MODEL=${HEAD_MODEL:-/custom-models/head.pt}
+    volumes:
+      - data:/data
+      - ./backend/models:/custom-models:ro  # coloque aqui head.pt (modelo de cabeças treinado)
+    expose:
+      - "8000"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - DOMAIN=${DOMAIN:?defina DOMAIN no .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

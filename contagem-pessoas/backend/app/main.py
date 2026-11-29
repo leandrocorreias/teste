@@ -6,6 +6,7 @@ import json
 import logging
 import unicodedata
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
@@ -104,6 +105,13 @@ def create_app(
     cfg.ensure_dirs()
     db = Database(cfg.db_path)
     run_detection = detect_fn or det.detect
+
+    # Detecções que estavam em andamento quando o servidor parou não vão terminar.
+    db.execute(
+        "UPDATE photos SET status = 'error', error = 'Processamento interrompido; detecte novamente.' "
+        "WHERE status = 'processing'"
+    )
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="detect")
 
     app = FastAPI(title="Contagem de Pessoas", version="1.0.0")
     app.state.db = db
@@ -283,25 +291,17 @@ def create_app(
         touch(survey_id)
         return photo_out(pid)
 
-    @app.post("/api/photos/{photo_id}/detect")
-    def detect_photo(photo_id: int, body: DetectIn):
+    def _run_detection(photo_id: int, params: det.DetectionParams) -> None:
+        """Executa a detecção e grava as marcações. Erros ficam registrados na foto."""
         p = get_photo(photo_id)
-        try:
-            params = det.DetectionParams(model=body.model, preset=body.preset, confidence=body.confidence)
-            params.resolved()
-        except ValueError as e:
-            raise HTTPException(400, str(e))
-        db.execute("UPDATE photos SET status = 'processing', error = NULL WHERE id = ?", (photo_id,))
         try:
             img = Image.open(cfg.images_dir / p["display_file"]).convert("RGB")
             result = run_detection(img, params)
-        except det.ModelUnavailable as e:
+        except Exception as e:
+            if not isinstance(e, det.ModelUnavailable):
+                log.exception("Falha na detecção")
             db.execute("UPDATE photos SET status = 'error', error = ? WHERE id = ?", (str(e), photo_id))
-            raise HTTPException(503, str(e))
-        except Exception as e:  # pragma: no cover - erro real de inferência
-            log.exception("Falha na detecção")
-            db.execute("UPDATE photos SET status = 'error', error = ? WHERE id = ?", (str(e), photo_id))
-            raise HTTPException(500, f"Falha na detecção: {e}")
+            raise
         w, h = result.width, result.height
         meta = {
             "params": result.params,
@@ -319,17 +319,8 @@ def create_app(
                 """INSERT INTO marks(photo_id, x, y, x1, y1, x2, y2, score, source, created_at)
                    VALUES (?,?,?,?,?,?,?,?,'auto',?)""",
                 [
-                    (
-                        photo_id,
-                        b.center[0] / w,
-                        b.center[1] / h,
-                        b.x1 / w,
-                        b.y1 / h,
-                        b.x2 / w,
-                        b.y2 / h,
-                        b.score,
-                        ts,
-                    )
+                    (photo_id, b.center[0] / w, b.center[1] / h, b.x1 / w, b.y1 / h,
+                     b.x2 / w, b.y2 / h, b.score, ts)
                     for b in result.boxes
                 ],
             )
@@ -338,6 +329,41 @@ def create_app(
                 (len(result.boxes), json.dumps(meta), photo_id),
             )
         touch(p["survey_id"])
+
+    def _background(photo_id: int, params: det.DetectionParams) -> None:
+        try:
+            _run_detection(photo_id, params)
+        except Exception:
+            pass  # já registrado na foto (status = 'error')
+
+    @app.post("/api/photos/{photo_id}/detect")
+    def detect_photo(photo_id: int, body: DetectIn, wait: bool = False):
+        """Inicia a detecção. Por padrão roda em segundo plano e retorna logo com
+        status 'processing' (o cliente consulta GET /api/photos/{id}); assim
+        proxies/túneis com limite de tempo por requisição não interrompem fotos
+        grandes. Com ?wait=true, responde só ao terminar."""
+        get_photo(photo_id)
+        try:
+            params = det.DetectionParams(model=body.model, preset=body.preset, confidence=body.confidence)
+            params.resolved()
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if not wait:
+            try:
+                det.ensure_available(params.model, run_detection is det.detect)
+            except det.ModelUnavailable as e:
+                db.execute("UPDATE photos SET status = 'error', error = ? WHERE id = ?", (str(e), photo_id))
+                raise HTTPException(503, str(e))
+        db.execute("UPDATE photos SET status = 'processing', error = NULL WHERE id = ?", (photo_id,))
+        if wait:
+            try:
+                _run_detection(photo_id, params)
+            except det.ModelUnavailable as e:
+                raise HTTPException(503, str(e))
+            except Exception as e:  # pragma: no cover
+                raise HTTPException(500, f"Falha na detecção: {e}")
+        else:
+            executor.submit(_background, photo_id, params)
         return photo_out(photo_id)
 
     @app.get("/api/photos/{photo_id}")

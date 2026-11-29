@@ -121,6 +121,16 @@ def ensure_weights(kind: str) -> Path:
     )
 
 
+def ensure_available(kind: str, check_weights: bool = True) -> None:
+    """Falha rápido (antes de enfileirar) se o modelo não puder ser usado."""
+    if kind in _models or not check_weights:
+        return
+    path = weights_path(kind)
+    downloadable = kind == "person" and path.name.startswith(_ULTRALYTICS_ASSETS_PREFIXES)
+    if not path.exists() and not downloadable:
+        ensure_weights(kind)  # levanta ModelUnavailable com mensagem explicativa
+
+
 def model_status() -> list[dict]:
     out = []
     for kind, label in (("person", "Pessoas (corpo inteiro)"), ("head", "Cabeças (especializado)")):

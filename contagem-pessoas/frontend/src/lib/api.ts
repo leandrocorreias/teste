@@ -92,8 +92,22 @@ export const api = {
     if (sectorId != null) fd.append("sector_id", String(sectorId));
     return req<Photo>(`/api/surveys/${surveyId}/photos`, { method: "POST", body: fd });
   },
-  detect: (photoId: number, model: ModelId, preset: Preset) =>
-    req<Photo>(`/api/photos/${photoId}/detect`, json("POST", { model, preset })),
+  /** Inicia a detecção (em segundo plano no servidor) e aguarda o resultado. */
+  detect: async (photoId: number, model: ModelId, preset: Preset): Promise<Photo> => {
+    let p = await req<Photo>(`/api/photos/${photoId}/detect`, json("POST", { model, preset }));
+    let failures = 0;
+    while (p.status === "processing") {
+      await new Promise((r) => setTimeout(r, 2000));
+      try {
+        p = await req<Photo>(`/api/photos/${photoId}`);
+        failures = 0;
+      } catch (e) {
+        if (++failures > 10) throw e; // tolera quedas curtas de rede
+      }
+    }
+    if (p.status === "error") throw new Error(p.error || "Falha na detecção");
+    return p;
+  },
   photo: (id: number) => req<Photo>(`/api/photos/${id}`),
   patchPhoto: (id: number, body: Record<string, unknown>) => req<Photo>(`/api/photos/${id}`, json("PATCH", body)),
   deletePhoto: (id: number) => req<void>(`/api/photos/${id}`, { method: "DELETE" }),

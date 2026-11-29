@@ -1,3 +1,5 @@
+import time
+
 from app.config import Settings
 from app.main import create_app
 from fastapi.testclient import TestClient
@@ -21,7 +23,13 @@ def upload(client, sid, sector_id=None, **kw):
 def detect(client, pid, **body):
     r = client.post(f"/api/photos/{pid}/detect", json=body or {"model": "person", "preset": "max"})
     assert r.status_code == 200, r.text
-    return r.json()
+    # Em segundo plano: consulta até terminar
+    for _ in range(200):
+        p = client.get(f"/api/photos/{pid}").json()
+        if p["status"] != "processing":
+            return p
+        time.sleep(0.05)
+    raise AssertionError("detecção não terminou")
 
 
 def test_upload_keeps_original_resolution_and_orientation(client):
@@ -168,7 +176,17 @@ def test_head_model_missing_returns_503_not_fake(cfg):
     pid = client.post(f"/api/surveys/{sid}/photos", files={"file": ("f.jpg", jpeg_bytes(), "image/jpeg")}).json()["id"]
     r = client.post(f"/api/photos/{pid}/detect", json={"model": "head"})
     assert r.status_code == 503
+    r = client.post(f"/api/photos/{pid}/detect?wait=true", json={"model": "head"})
+    assert r.status_code == 503
     p = client.get(f"/api/photos/{pid}").json()
     assert p["status"] == "error" and p["marks"] == []
     models = {m["id"]: m for m in client.get("/api/models").json()}
     assert models["head"]["available"] is False
+
+
+def test_detect_wait_mode(client):
+    s = new_survey(client, sectors=("A",))
+    sid, sec = s["survey"]["id"], s["sectors"][0]["id"]
+    pid = upload(client, sid, sec)["id"]
+    r = client.post(f"/api/photos/{pid}/detect?wait=true", json={})
+    assert r.status_code == 200 and r.json()["status"] == "done" and r.json()["count"] == 3

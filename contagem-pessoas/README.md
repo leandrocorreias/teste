@@ -67,7 +67,36 @@ abaixo, ou um túnel HTTPS para a porta do Vite.
 
 Com `npm run build`, o FastAPI serve o frontend de `frontend/dist` (mesma origem).
 
-## Publicação HTTPS
+## Instalar no celular (rodando no seu computador)
+
+O jeito mais rápido, sem servidor nem domínio. O computador faz a detecção; um
+túnel gratuito da Cloudflare dá o endereço HTTPS que o celular precisa.
+
+1. Instale o **Docker Desktop** (https://www.docker.com/products/docker-desktop/) e
+   abra-o. Recomendado: 8 GB de RAM no computador e ~6 GB livres em disco.
+2. Baixe o projeto (branch `claude/charming-ptolemy-az3f8w`): no GitHub,
+   **Code → Download ZIP**, e descompacte. Ou `git clone` + `git checkout`.
+3. Abra a pasta `contagem-pessoas` e rode:
+   - **Windows**: dê dois cliques em `iniciar.bat`
+   - **Mac/Linux**: no Terminal, `./iniciar.sh`
+
+   A primeira vez leva de 5 a 15 minutos (baixa Python, PyTorch e o modelo YOLO).
+   No fim aparece um link `https://xxxx.trycloudflare.com`.
+4. No celular, abra esse link:
+   - **iPhone (Safari)**: botão Compartilhar → **Adicionar à Tela de Início**
+   - **Android (Chrome)**: menu ⋮ → **Instalar app** (ou “Adicionar à tela inicial”)
+
+Observações:
+- O app só funciona enquanto o computador estiver ligado com o Docker rodando.
+- **O link muda cada vez que o túnel reinicia.** Se mudar, abra o novo link e
+  reinstale o atalho. As contagens não se perdem (ficam no volume `data` do Docker).
+  Para um link fixo, use um túnel nomeado da Cloudflare com seu domínio, ou a
+  publicação em servidor abaixo.
+- Uma foto de 12 MP leva de 1 a 3 minutos em “Precisão máxima” num computador comum
+  sem GPU; o app mostra “detectando…” e consulta o resultado sozinho.
+- Parar: `docker compose -f docker-compose.local.yml down`.
+
+## Publicação HTTPS (servidor com domínio próprio)
 
 ```bash
 cp .env.example .env       # defina DOMAIN (DNS apontando para o servidor) e ACME_EMAIL

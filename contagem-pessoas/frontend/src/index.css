@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none select-none; }
+  .btn-primary { @apply btn bg-emerald-500 text-slate-950; }
+  .btn-secondary { @apply btn bg-slate-800 text-slate-100; }
+  .btn-danger { @apply btn bg-red-500/15 text-red-300; }
+  .card { @apply rounded-2xl bg-slate-900 border border-slate-800 p-4; }
+  .input { @apply w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-3 text-base outline-none focus:border-emerald-500; }
+  .chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium; }
+}

@@ -1,6 +1,8 @@
 """API FastAPI da contagem de pessoas."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import io
 import json
 import logging
@@ -82,6 +84,10 @@ class DetectIn(BaseModel):
     confidence: float | None = Field(default=None, ge=0.01, le=0.99)
 
 
+class LoginIn(BaseModel):
+    code: str = Field(max_length=200)
+
+
 class MarkIn(BaseModel):
     x: float = Field(ge=0, le=1)
     y: float = Field(ge=0, le=1)
@@ -141,6 +147,44 @@ def create_app(
 
     def photo_out(photo_id: int) -> dict[str, Any]:
         return photo_summary(db, get_photo(photo_id), with_marks=True)
+
+    # ---------- código de acesso ----------
+    cookie_name = "contagem_acesso"
+    expected_token = (
+        hashlib.sha256(f"contagem:{cfg.access_code}".encode()).hexdigest() if cfg.access_code else None
+    )
+    open_paths = {"/api/health", "/api/login", "/api/auth"}
+
+    @app.middleware("http")
+    async def require_access(request: Request, call_next):
+        path = request.url.path
+        if expected_token and path.startswith("/api/") and path not in open_paths:
+            token = request.cookies.get(cookie_name, "")
+            if not hmac.compare_digest(token, expected_token):
+                return JSONResponse({"detail": "Código de acesso necessário"}, status_code=401)
+        return await call_next(request)
+
+    @app.get("/api/auth")
+    def auth_status(request: Request):
+        ok = not expected_token or hmac.compare_digest(request.cookies.get(cookie_name, ""), expected_token)
+        return {"required": bool(expected_token), "ok": ok}
+
+    @app.post("/api/login")
+    def login(body: LoginIn, request: Request):
+        if not expected_token:
+            return {"ok": True}
+        if not hmac.compare_digest(body.code.strip(), cfg.access_code):
+            raise HTTPException(401, "Código incorreto")
+        resp = JSONResponse({"ok": True})
+        resp.set_cookie(
+            cookie_name,
+            expected_token,
+            max_age=400 * 24 * 3600,
+            httponly=True,
+            samesite="lax",
+            secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https",
+        )
+        return resp
 
     # ---------- básicos ----------
     @app.get("/api/health")

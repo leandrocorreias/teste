@@ -41,6 +41,8 @@ class Settings:
             o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()
         ]
     )
+    # Código de acesso (vazio = sem proteção). Recomendado em servidor público.
+    access_code: str = field(default_factory=lambda: os.environ.get("ACCESS_CODE", "").strip())
     max_upload_mb: int = field(default_factory=lambda: int(os.environ.get("MAX_UPLOAD_MB", "60")))
 
     @property

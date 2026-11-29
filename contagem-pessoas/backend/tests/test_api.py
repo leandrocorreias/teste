@@ -190,3 +190,15 @@ def test_detect_wait_mode(client):
     pid = upload(client, sid, sec)["id"]
     r = client.post(f"/api/photos/{pid}/detect?wait=true", json={})
     assert r.status_code == 200 and r.json()["status"] == "done" and r.json()["count"] == 3
+
+
+def test_access_code(cfg, stub):
+    cfg.access_code = "segredo123"
+    c = TestClient(create_app(cfg, detect_fn=stub))
+    assert c.get("/api/health").status_code == 200
+    assert c.get("/api/auth").json() == {"required": True, "ok": False}
+    assert c.get("/api/surveys").status_code == 401
+    assert c.post("/api/login", json={"code": "errado"}).status_code == 401
+    assert c.post("/api/login", json={"code": "segredo123"}).status_code == 200
+    assert c.get("/api/auth").json()["ok"] is True
+    assert c.get("/api/surveys").status_code == 200

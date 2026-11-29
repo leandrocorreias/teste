@@ -55,7 +55,8 @@ export interface Consolidated {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(API_BASE + path, init);
+  const res = await fetch(API_BASE + path, { credentials: "include", ...init });
+  if (res.status === 401 && path !== "/api/login") window.dispatchEvent(new Event("auth-required"));
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
     try {
@@ -73,6 +74,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 });
 
 export const api = {
+  auth: () => req<{ required: boolean; ok: boolean }>("/api/auth"),
+  login: (code: string) => req<{ ok: boolean }>("/api/login", json("POST", { code })),
   models: () => req<ModelInfo[]>("/api/models"),
   surveys: () => req<SurveyListItem[]>("/api/surveys"),
   createSurvey: (body: { name: string; location: string; sectors: string[] }) =>

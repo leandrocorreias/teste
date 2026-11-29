@@ -96,7 +96,21 @@ Observações:
   sem GPU; o app mostra “detectando…” e consulta o resultado sozinho.
 - Parar: `docker compose -f docker-compose.local.yml down`.
 
-## Publicação HTTPS (servidor com domínio próprio)
+## Publicação num servidor (VPS) — recomendado
+
+Numa VPS Ubuntu/Debian (ex.: DigitalOcean, Hetzner, Contabo), como root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/leandrocorreias/teste/claude/charming-ptolemy-az3f8w/contagem-pessoas/deploy/instalar-servidor.sh | sudo bash
+```
+
+Instala Docker, cria swap se houver pouca RAM, baixa o código, gera um **código de
+acesso** e publica em `https://<ip>.sslip.io` (HTTPS válido, sem precisar de domínio).
+Para usar seu domínio: `curl ... | sudo DOMAIN=contagem.seudominio.com.br bash`.
+Se as portas 80/443 já estiverem em uso por outro site, o script para sem alterar nada.
+Para atualizar, rode o mesmo comando. Requisitos mínimos: 2 GB de RAM (4 GB recomendado).
+
+## Publicação HTTPS manual (servidor com domínio próprio)
 
 ```bash
 cp .env.example .env       # defina DOMAIN (DNS apontando para o servidor) e ACME_EMAIL

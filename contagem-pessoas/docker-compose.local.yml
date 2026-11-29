@@ -8,6 +8,7 @@ services:
     restart: unless-stopped
     environment:
       - DEVICE=${DEVICE:-auto}
+      - ACCESS_CODE=${ACCESS_CODE:-}
       - HEAD_MODEL=/custom-models/head.pt
     volumes:
       - data:/data

@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, SurveyListItem } from "../lib/api";
+import { api, DEMO, SurveyListItem } from "../lib/api";
 import { ErrorBox, TopBar } from "../components/ui";
 
 export default function Home() {
@@ -37,6 +37,13 @@ export default function Home() {
       <TopBar title="Contagem de Pessoas" />
       <main className="space-y-4 p-4">
         <ErrorBox error={error} />
+        {DEMO && (
+          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+            <b>Demonstração.</b> As marcações das fotos de exemplo são detecções reais do YOLO + SAHI, gravadas antes.
+            Aqui você pode navegar, dar zoom, corrigir por toque, delimitar regiões e ver a contagem por setor. Fotos novas
+            só são analisadas no app instalado no servidor. Nada do que você mudar aqui é salvo.
+          </div>
+        )}
         {!creating ? (
           <button className="btn-primary w-full py-4 text-base" onClick={() => setCreating(true)}>
             + Nova contagem

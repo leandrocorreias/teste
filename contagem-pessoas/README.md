@@ -161,6 +161,12 @@ cd backend && python -m pytest -v
 As imagens de exemplo em `tests/data` são as de demonstração do Ultralytics (não
 são praças de alimentação); valide com fotos reais antes de usar em produção.
 
+## Demonstração (sem servidor)
+
+`npm run build:demo` gera em `frontend/dist-demo` a mesma interface com a API rodando no
+navegador sobre detecções **reais** gravadas por `python scripts/gerar_demo.py --saida ../frontend/dist-demo`.
+Serve para mostrar o layout e a revisão manual; fotos novas não são detectadas na demonstração.
+
 ## Privacidade
 
 Somente detecção de pessoas/cabeças (caixas). Não há reconhecimento facial,

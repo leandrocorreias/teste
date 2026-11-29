@@ -1,3 +1,8 @@
+import { demoApi, demoImage } from "./demo";
+
+/** Build de demonstração (VITE_DEMO=1): API no navegador com detecções reais gravadas. */
+export const DEMO = import.meta.env.VITE_DEMO === "1";
+
 export const API_BASE: string = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
 export type ModelId = "person" | "head";
@@ -73,7 +78,7 @@ const json = (method: string, body: unknown): RequestInit => ({
   method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 });
 
-export const api = {
+const realApi = {
   auth: () => req<{ required: boolean; ok: boolean }>("/api/auth"),
   login: (code: string) => req<{ ok: boolean }>("/api/login", json("POST", { code })),
   models: () => req<ModelInfo[]>("/api/models"),
@@ -119,9 +124,11 @@ export const api = {
   restoreMark: (id: number) => req<Photo>(`/api/marks/${id}/restore`, { method: "POST" }),
 };
 
+export const api: typeof realApi = DEMO ? demoApi : realApi;
+
 export const url = {
-  image: (id: number) => `${API_BASE}/api/photos/${id}/image`,
-  thumb: (id: number) => `${API_BASE}/api/photos/${id}/thumb`,
+  image: (id: number) => (DEMO ? demoImage(id) : `${API_BASE}/api/photos/${id}/image`),
+  thumb: (id: number) => (DEMO ? demoImage(id) : `${API_BASE}/api/photos/${id}/thumb`),
   original: (id: number) => `${API_BASE}/api/photos/${id}/original`,
   annotated: (id: number) => `${API_BASE}/api/photos/${id}/annotated.jpg`,
   csv: (id: number) => `${API_BASE}/api/surveys/${id}/report.csv`,
@@ -148,4 +155,14 @@ export function loadDetectionSettings(): { model: ModelId; preset: Preset } {
 }
 export function saveDetectionSettings(s: { model: ModelId; preset: Preset }) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* ignore */ }
+}
+
+/** Pergunta um texto. Onde o navegador não mostra diálogos (demonstração), usa o valor sugerido. */
+export function ask(message: string, suggested: string): string | null {
+  const v = window.prompt(message, suggested);
+  return v === null && DEMO ? suggested : v;
+}
+/** Confirmação. Na demonstração (sem diálogos do navegador) a ação é confirmada. */
+export function sure(message: string): boolean {
+  return window.confirm(message) || DEMO;
 }

@@ -2,10 +2,14 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Build de demonstração: caminhos relativos, sem service worker.
+  base: mode === "demo" ? "./" : "/",
   plugins: [
     react(),
     VitePWA({
+      // Na demonstração o service worker não é gerado (o módulo virtual continua disponível).
+      disable: mode === "demo",
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       manifest: {
@@ -46,4 +50,5 @@ export default defineConfig({
     host: true,
     proxy: { "/api": { target: "http://localhost:8000", timeout: 600000, proxyTimeout: 600000 } },
   },
-});
+  build: mode === "demo" ? { outDir: "dist-demo", assetsInlineLimit: 0 } : undefined,
+}));

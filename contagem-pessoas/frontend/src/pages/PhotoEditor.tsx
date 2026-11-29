@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import ZoomCanvas from "../components/ZoomCanvas";
 import { ErrorBox, Spinner, TopBar } from "../components/ui";
 import {
-  api, Consolidated, loadDetectionSettings, Mark, ModelId, ModelInfo, Photo, Preset, url,
+  api, Consolidated, DEMO, sure, loadDetectionSettings, Mark, ModelId, ModelInfo, Photo, Preset, url,
 } from "../lib/api";
 
 type Mode = "view" | "edit" | "roi";
@@ -304,13 +304,13 @@ export default function PhotoEditor() {
               )}
             </section>
 
-            <div className="grid grid-cols-2 gap-2">
+            {!DEMO && <div className="grid grid-cols-2 gap-2">
               <a className="btn-secondary" href={url.annotated(photo.id)} download={`foto-${photo.id}-anotada.jpg`}>Baixar anotada</a>
               <a className="btn-secondary" href={url.original(photo.id)} download>Baixar original</a>
-            </div>
+            </div>}
             <button className="btn-danger w-full"
               onClick={async () => {
-                if (confirm("Excluir esta foto?")) { await api.deletePhoto(photo.id); nav(backTo); }
+                if (sure("Excluir esta foto?")) { await api.deletePhoto(photo.id); nav(backTo); }
               }}>
               Excluir foto
             </button>

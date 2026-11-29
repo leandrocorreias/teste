@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  api, Consolidated, loadDetectionSettings, ModelId, ModelInfo, Photo, Preset, saveDetectionSettings, Sector, url,
+  api, ask, Consolidated, DEMO, sure, loadDetectionSettings, ModelId, ModelInfo, Photo, Preset, saveDetectionSettings, Sector, url,
 } from "../lib/api";
 import { ErrorBox, Spinner, TopBar } from "../components/ui";
 
@@ -116,7 +116,7 @@ export default function SurveyPage() {
           <button
             className="rounded-lg px-2 py-1 text-sm text-slate-400"
             onClick={() => {
-              const n = prompt("Nome da contagem", data.survey.name);
+              const n = ask("Nome da contagem", data.survey.name);
               if (n && n.trim()) act(() => api.patchSurvey(surveyId, { name: n.trim() }));
             }}
           >
@@ -200,7 +200,7 @@ export default function SurveyPage() {
           <button
             className="text-sm font-semibold text-emerald-400"
             onClick={() => {
-              const n = prompt("Nome do setor", `Setor ${String.fromCharCode(65 + data.sectors.length)}`);
+              const n = ask("Nome do setor", `Setor ${String.fromCharCode(65 + data.sectors.length)}`);
               if (n && n.trim()) act(() => api.addSector(surveyId, n.trim()));
             }}
           >
@@ -215,11 +215,11 @@ export default function SurveyPage() {
             photos={s.photo_ids.map((id) => photosById.get(id)!).filter(Boolean)}
             onFiles={(files) => enqueue(files, s.id)}
             onRename={() => {
-              const n = prompt("Nome do setor", s.name);
+              const n = ask("Nome do setor", s.name);
               if (n && n.trim()) act(() => api.renameSector(s.id, n.trim()));
             }}
             onDelete={() => {
-              if (confirm(`Excluir o setor "${s.name}"? As fotos ficarão sem setor.`)) act(() => api.deleteSector(s.id));
+              if (sure(`Excluir o setor "${s.name}"? As fotos ficarão sem setor.`)) act(() => api.deleteSector(s.id));
             }}
             onChoose={(photoId) => act(() => api.patchPhoto(photoId, { counted: true }).then(() => undefined))}
           />
@@ -234,20 +234,27 @@ export default function SurveyPage() {
 
         <section className="card space-y-3">
           <h2 className="text-sm font-semibold">Relatório e precisão</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <a className="btn-secondary" href={url.html(surveyId)} target="_blank" rel="noreferrer">Ver relatório</a>
-            <a className="btn-secondary" href={url.htmlDownload(surveyId)} download>Baixar HTML</a>
-            <a className="btn-secondary" href={url.csv(surveyId)} download>Baixar CSV</a>
-            <a className="btn-secondary" href={url.json(surveyId)} download={`contagem-${surveyId}.json`}>Baixar JSON</a>
-          </div>
+          {DEMO ? (
+            <p className="rounded-xl bg-slate-800 p-3 text-xs text-slate-300">
+              Relatórios HTML (para imprimir ou salvar em PDF), CSV e JSON são gerados pelo servidor e ficam disponíveis no
+              app instalado.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <a className="btn-secondary" href={url.html(surveyId)} target="_blank" rel="noreferrer">Ver relatório</a>
+              <a className="btn-secondary" href={url.htmlDownload(surveyId)} download>Baixar HTML</a>
+              <a className="btn-secondary" href={url.csv(surveyId)} download>Baixar CSV</a>
+              <a className="btn-secondary" href={url.json(surveyId)} download={`contagem-${surveyId}.json`}>Baixar JSON</a>
+            </div>
+          )}
           <Link className="btn-secondary w-full" to={`/contagem/${surveyId}/precisao`}>Teste de precisão</Link>
-          <p className="text-xs text-slate-400">No relatório, use “Imprimir → Salvar como PDF” para gerar PDF.</p>
+          {!DEMO && <p className="text-xs text-slate-400">No relatório, use “Imprimir → Salvar como PDF” para gerar PDF.</p>}
         </section>
 
         <button
           className="btn-danger w-full"
           onClick={() => {
-            if (confirm("Excluir esta contagem e todas as fotos?")) api.deleteSurvey(surveyId).then(() => nav("/"));
+            if (sure("Excluir esta contagem e todas as fotos?")) api.deleteSurvey(surveyId).then(() => nav("/"));
           }}
         >
           Excluir contagem
